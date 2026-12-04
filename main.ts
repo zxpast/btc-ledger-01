@@ -10,6 +10,9 @@
 //     96-bar return turns negative.
 //   - Hard exit (both legs): 96-bar return below -0.5% -> sell 100%.
 //   - 4-step cooldown after a sell before the same asset may be bought again.
+//   - No new entries in the last 16 steps (4 h): a position opened there
+//     fills at the next open and cannot reach its target before the forced
+//     closing sale, while still paying the fee and adding mark risk.
 //   - 20% sizing per asset (at most ~60% invested) caps the drawdown the
 //     score multiplies against; the 0.3% fee per trade and the fill at the
 //     next candle's open make high-frequency entries a guaranteed loss, so
@@ -51,6 +54,12 @@ const TARGET_BPS = 150; // dip leg exits at +1.5% above its entry close
 const MOM_ENTER_BPS = 100; // momentum leg enters above +1% over 96 bars
 const HARD_EXIT_BPS = 50; // hard exit below -0.5% over 96 bars
 const COOLDOWN_STEPS = 4;
+// The window is 288 steps in both phases (rules: "288 steps"). A position
+// opened in the last 16 steps (4 h) fills at the next open and has no time
+// to reach its target before the forced closing sale, while still paying the
+// fee and adding mark risk — so no NEW buys there. Exits still run.
+const TOTAL_STEPS = 288;
+const ENTER_CUTOFF_STEP = TOTAL_STEPS - 16;
 
 type Side = 'buy' | 'sell';
 
@@ -154,8 +163,10 @@ function decide(line: string): object {
     return HOLD;
   }
 
-  // Flat: cooldown after a sell, then the two entry legs.
+  // Flat: cooldown after a sell, then the two entry legs. No new entries
+  // in the last 16 steps: they cannot reach a target before the close.
   if (k - s.lastSellStep <= COOLDOWN_STEPS) return HOLD;
+  if (k >= ENTER_CUTOFF_STEP) return HOLD;
   if (longRef === null) return HOLD;
   // Dip leg: a -2% pullback inside a positive 24 h trend.
   if (

@@ -86,3 +86,4 @@ in a falling final it sits mostly in BTC instead of riding the assets down.
 | Cooldown | 4 steps | re-entry delay after a sell |
 | Buy size | 20% of total holdings | per-asset entry |
 | Sell size | 100% | always closes the whole position |
+| Entry cutoff | no new buys from step 272 | positions opened in the last 16 steps cannot reach a target before the forced closing sale |
